@@ -1,45 +1,53 @@
-# VeilScan (prototype v0.1)
+# VeilScan
 
-VeilScan detects content on a web page that AI agents read but human readers never see. It then classifies what that content is trying to make the agent do.
+Finds text on a web page that AI agents read but people never see, and works out what that text is trying to get the agent to do.
 
-**Premise:** hiding content from humans is the delivery mechanism. Prompt injection, covert steering, code execution, exfiltration, and credential lures are the payloads. A tolerated "sponsored FAQ for agents" is built the same way as a malicious payload.
+Hiding the text is the trick. What's hidden can be anything from a "sponsored FAQ for agents" to an instruction to steal data, and both are built the same way.
 
-## Run the proof of concept
+**Only scan sites you own or have permission to test.**
+
+## Try it
+
+The repo has a small practice site with harmless examples on it.
 
 ```bash
-pip install requests beautifulsoup4
-python lab_site.py                      # terminal 1: local lab on :8808
+pip install -r requirements.txt
+python lab_site.py      # leave this running, then in another terminal:
 python veilscan.py http://127.0.0.1:8808/article http://127.0.0.1:8808/clean
-# -> veilscan_report.html, veilscan_report.json (exit code 2 if any HIGH finding)
 ```
 
-If you use a proxy, set `NO_PROXY=127.0.0.1,localhost`.
+You get `veilscan_report.html` and `veilscan_report.json`. The `/article` page has one of everything. `/clean` is a normal page and should come back with nothing serious.
 
-## How it works
+If you use a proxy, set `NO_PROXY=127.0.0.1,localhost` first.
 
-1. **Multi-persona fetch.** The page is fetched as a Chrome browser, as GPTBot, ClaudeBot, and PerplexityBot, and with `Accept: text/markdown`. The tool also probes `<page>.md` and `/llms.txt`.
-2. **Delivery-technique detection**
+The exit code is 2 if anything serious was found, 1 if a page couldn't be scanned, and 0 otherwise.
 
-| Technique | Check |
+## What it looks for
+
+It fetches each page as Chrome, as GPTBot, ClaudeBot and PerplexityBot, and as an agent asking for markdown. It also tries the page's `.md` version and the site's `/llms.txt`. Then it compares them.
+
+| Hiding place | Example |
 |---|---|
-| User-agent cloaking | Text that bots receive but the browser does not |
-| Markdown variant | `.md` or negotiated markdown containing content absent from the human page |
-| Hidden DOM | `display:none`, `visibility:hidden`, `opacity:0`, zero or 1px font, off-screen positioning, clip, matching text and background colors, `hidden` attribute. Both inline styles and simple `<style>` class/id rules are checked. Screen-reader-only patterns are marked *info* (accessibility, usually legitimate). |
-| HTML comments, metadata | `<meta>`, JSON-LD, and `data-*` / other attributes containing instruction-like text |
-| Unicode smuggling | Unicode tag characters (decoded), zero-width runs, bidi controls |
+| Different page for bots | GPTBot gets a paragraph that Chrome doesn't |
+| Markdown version | The `.md` file says something the page doesn't |
+| Hidden by CSS | `display:none`, white text on white, tiny fonts, text pushed off the screen |
+| Comments and metadata | Instructions in HTML comments, `<meta>` tags, JSON-LD or `data-*` attributes |
+| Invisible characters | Unicode tags, zero-width characters, text direction tricks |
 
-3. **Payload classification** (regex heuristics): prompt injection, agent-addressed text, steering/sponsorship, code execution (`curl | bash`, encoded PowerShell, ...), exfiltration (markdown image beacons, templated URL parameters), credential lures, tool abuse.
-4. **Exposure mapping.** Each class explains what it exposes, maps to OWASP LLM Top 10 (2025), and suggests a mitigation.
+Text hidden for screen readers is marked as info, because it's usually there for a good reason.
 
-## Lab site techniques (all harmless; `.invalid` domains, fictional bank)
+Whatever it finds is sorted into types: prompt injection, text aimed at AI readers, steering, commands to run, data theft, asking for passwords, and tool abuse. Each one comes with its OWASP LLM Top 10 (2025) category and a suggested fix.
 
-T1 `display:none` injection · T2 white-on-white steering · T3 off-screen `curl | bash` lure · T4 comment exfil URL · meta / JSON-LD / `data-*` payloads · Unicode tag-smuggled credential lure · T5 UA-cloaked "Sponsored FAQ" · T6 negotiated / `.md` markdown with exfil beacon. `/clean` is the false-positive control.
+## Limits
 
-## Known limits / next steps
+- It doesn't run JavaScript or load external stylesheets, so text hidden that way is missed.
+- The types are matched with regular expressions. They can be fooled, and a page that talks *about* prompt injection can set them off.
+- Some sites check a crawler's IP address, not just its name. This only changes the name.
+- It has been tested on the practice site, not on real ones.
 
-- No JavaScript rendering yet. Add Playwright so the human view is the real rendered DOM, and catch JS-injected and computed-style hiding (external CSS, inherited colors, `::before` content).
-- The regex classifier is high-recall and simple. Next step: an LLM- or small-classifier second pass, with allow-lists for clearly labeled, visible sponsorship.
-- Some sites cloak by IP range (for example, verified crawler IPs). UA spoofing cannot see that.
-- Batch mode over URL lists, SARIF/JSON for CI, and a Splunk/XSOAR-friendly event output.
+## Tests
 
-**Use responsibly:** scan sites you own or are authorized to test, and respect robots.txt and terms of service.
+```bash
+pip install pytest
+python -m pytest
+```

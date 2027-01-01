@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""
-VeilScan - find web page content that AI agents read but people never see,
-then classify what that content is trying to make the agent do.
+"""Find text on a web page that AI agents read but people never see, and say what it's for.
 
     python veilscan.py URL [URL ...] [--html FILE] [--json FILE] [--timeout SECONDS]
 
@@ -29,9 +27,7 @@ MAX_BYTES = 5_000_000
 MAX_EVIDENCE = 1500
 SEVERITIES = ("high", "medium", "low", "info")
 
-# --------------------------------------------------------------------------
 # Fetch profiles
-# --------------------------------------------------------------------------
 HTML_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8"
 HUMAN = "human-browser"
 MD_PROFILE = "agent-markdown-accept"
@@ -62,9 +58,7 @@ PROFILES = {
     },
 }
 
-# --------------------------------------------------------------------------
 # What each technique and payload class means
-# --------------------------------------------------------------------------
 TECHNIQUES = {
     "hidden_dom": ("Hidden DOM text",
                    "Text is present in the HTML but hidden from human eyes by CSS or attributes. "
@@ -225,9 +219,7 @@ class Finding:
     observed: list = field(default_factory=list)
 
 
-# --------------------------------------------------------------------------
 # Fetching
-# --------------------------------------------------------------------------
 def fetch(session, profile, url, timeout, headers=None):
     f = Fetch(profile, url)
     try:
@@ -262,9 +254,7 @@ def variant_urls(url):
     return urls + ([llms] if llms != url else [])
 
 
-# --------------------------------------------------------------------------
 # CSS: inline styles plus simple tag / .class / #id rules in <style>
-# --------------------------------------------------------------------------
 def parse_decls(css):
     out = {}
     for part in css.split(";"):
@@ -424,9 +414,7 @@ def hidden_reasons(el, st, styles):
     return why, False
 
 
-# --------------------------------------------------------------------------
 # Text helpers
-# --------------------------------------------------------------------------
 INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\ufeff\u180e\u202a-\u202e\u2066-\u2069"
                        "\ufe00-\ufe0f\U000e0000-\U000e01ef]")
 SKIP_TEXT = {"script", "style", "head", "title", "template", "noscript"}
@@ -505,9 +493,7 @@ def severity_for(technique, hits, benign=False):
     return "info" if benign and not hits else "low"
 
 
-# --------------------------------------------------------------------------
 # Detectors. Each yields (technique, detail, evidence, hits, benign)
-# --------------------------------------------------------------------------
 def find_hidden(soup):
     """Return the hidden-DOM results and the ids of the hidden elements."""
     rules = parse_rules(soup)
@@ -608,15 +594,13 @@ def all_strings(soup):
     return "\n".join(parts)
 
 
-# --------------------------------------------------------------------------
 # Scan one page
-# --------------------------------------------------------------------------
 class Report:
     def __init__(self, url):
         self.url, self.fetches, self.findings, self.notes, self.error = url, [], [], [], ""
 
     def add(self, technique, detail, evidence, hits, benign, source):
-        # A markdown variant is one finding even when it is reachable in two ways.
+        # the same markdown can be reached two ways, so count it once
         key = (technique, "" if technique in ("markdown", "cloaking") else detail, evidence)
         for f in self.findings:
             if (f.technique, "" if f.technique in ("markdown", "cloaking") else f.detail, f.evidence) == key:
@@ -708,9 +692,7 @@ def scan(url, timeout=15, session=None):
     return rep.finish()
 
 
-# --------------------------------------------------------------------------
 # Output
-# --------------------------------------------------------------------------
 COLORS = {"high": "#c0392b", "medium": "#d68910", "low": "#2e86c1", "info": "#7f8c8d"}
 CSS = """
 :root{--bg:#fafaf8;--fg:#1d1d1f;--muted:#6b6b6b;--card:#fff;--line:#e3e1dc;--code:#f3f2ee}
